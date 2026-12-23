@@ -6,7 +6,7 @@ from pathlib import Path
 
 import cv2
 
-from photo_restore.core import detect, load_config, load_image, mask_pct, overlay, restore, save_png
+from photo_restore.core import detect_outside_faces, load_config, load_image, mask_pct, overlay, restore, save_png
 
 SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 
@@ -25,10 +25,12 @@ def process(path, out, cfg, overwrite=False, reviewer=None):
         mask, cfg = result
         started = time.perf_counter()  # leave the person's review time out of runtime_ms
     else:
-        mask = detect(img, cfg)
+        mask, faces = detect_outside_faces(img, cfg)
 
     summary = {"source": path.name, "status": "OK", "mask_area_pct": round(mask_pct(mask), 3),
                "reviewed": bool(reviewer), "config": cfg}
+    if not reviewer:
+        summary["faces_protected"] = faces
     save_png(files["mask"], mask)
     save_png(files["overlay"], overlay(img, mask))
     if not reviewer and mask_pct(mask) > cfg["max_mask_pct"]:
@@ -51,7 +53,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, default=Path("restored"), help="output folder (default: restored)")
     parser.add_argument("--config", type=Path, help="YAML file with settings to change")
     parser.add_argument("--auto", action="store_true",
-                        help="repair without the review window; can erase mouths and other facial features")
+                        help="repair without the review window, leaving any faces it finds alone")
     parser.add_argument("--overwrite", action="store_true", help="replace earlier results")
     args = parser.parse_args(argv)
 
@@ -72,7 +74,7 @@ def main(argv=None):
 
     reviewer = None
     if args.auto:
-        print("Warning: --auto can mistake mouths and other facial features for scratches. Check every result.",
+        print("Warning: --auto leaves the faces it finds alone, but it can miss some. Check every result.",
               file=sys.stderr)
     else:
         from photo_restore.review import review as reviewer
@@ -85,6 +87,8 @@ def main(argv=None):
             result = {"status": f"ERROR: {error}"}
         failed += result["status"] not in ("OK", "SKIPPED")
         detail = f"  mask {result['mask_area_pct']:.1f}%  {result['runtime_ms']} ms" if "runtime_ms" in result else ""
+        if "faces_protected" in result:
+            detail += f"  faces protected: {result['faces_protected']}"
         hint = {"OUTPUT_EXISTS": "  (use --overwrite to replace it)",
                 "MASK_TOO_LARGE": "  (raise threshold, or run without --auto)"}.get(result["status"], "")
         print(f"{path.name}: {result['status']}{detail}{hint}")

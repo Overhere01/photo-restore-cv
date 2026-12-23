@@ -98,6 +98,34 @@ def detect(img, cfg):
     return cv2.dilate(mask, np.ones((d, d), np.uint8))
 
 
+def find_faces(img):
+    """Return a mask covering each face found, and how many there were."""
+    gray = img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    scale = min(1.0, 1000 / max(gray.shape))
+    small = cv2.equalizeHist(cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
+    finder = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_alt2.xml")
+    if finder.empty():
+        raise RuntimeError("the face detector is missing; reinstall opencv-contrib-python")
+    faces = np.zeros_like(small)
+    # The detector only knows upright faces, so turn the photo to catch scans made sideways.
+    for turn in range(4):
+        found = np.zeros_like(np.rot90(small, turn))
+        for x, y, w, h in finder.detectMultiScale(np.rot90(small, turn).copy(), 1.1, 4):
+            pad = w // 10  # the box can cut off the chin and ears
+            found[max(0, y - pad):y + h + pad, max(0, x - pad):x + w + pad] = 255
+        faces |= np.rot90(found, -turn)
+    count = cv2.connectedComponents(faces)[0] - 1
+    return cv2.resize(faces, gray.shape[::-1], interpolation=cv2.INTER_NEAREST), count
+
+
+def detect_outside_faces(img, cfg):
+    """Detect damage for unattended repair. Return the mask and the number of faces left alone."""
+    faces, count = find_faces(img)
+    mask = detect(img, cfg)
+    mask[faces > 0] = 0
+    return mask, count
+
+
 def restore(img, mask, cfg):
     out = cv2.inpaint(img, mask, cfg["inpaint_radius"], METHODS[cfg["method"]])
     keep = mask == 0

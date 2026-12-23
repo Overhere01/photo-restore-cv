@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["numpy", "opencv-python>=5.1", "pyyaml"]
+dependencies = ["numpy", "opencv-contrib-python>=5.1", "pyyaml"]
 
 [project.scripts]
 photo-restore = "photo_restore.cli:main"

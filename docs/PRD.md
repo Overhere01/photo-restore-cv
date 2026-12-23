@@ -43,6 +43,7 @@
 | DEC-04 / 2026-12-23 | **Mask review is the main workflow; automatic mode is tuned to be cautious.** Prototype testing showed detection, not inpainting, limits quality. | AI Lead / Section 9 |
 | DEC-05 / 2026-12-23 | **Use OpenCV's own window for review.** It provides sliders and mouse input with no extra dependency. | UX Lead / Section 6 |
 | DEC-06 / 2026-12-23 | **Review is the default; automatic repair needs `--auto` and prints a warning.** In informal tests on four portraits, automatic mode partly erased two mouths, which PSNR and SSIM did not reveal. | QA Lead / Section 11 |
+| DEC-07 / 2026-12-23 | **Automatic mode leaves detected faces alone,** using the Haar cascade in `opencv-contrib-python`. No model download, so NFR-03 still holds. | QA Lead / Section 11 |
 
 ## 1. Product strategy and business case
 
@@ -151,7 +152,7 @@
 | **Defect detection** | Bright/dark thin scratches, specks, and creases. | Morphological top-hat & black-hat transforms + contrast- and texture-aware threshold + connected-component size and shape filtering. |
 | **Restoration engine** | Fast, smooth texture/gradient propagation into masked regions. | OpenCV `INPAINT_TELEA` (Fast Marching) and `INPAINT_NS` (Navier-Stokes). |
 | **Operating constraints** | $\le 1.5\text{ s}$ per 2 MP scan on Apple Silicon CPU; $< 300\text{ MB}$ peak RAM. | Meets target comfortably with zero GPU requirement. |
-| **Licensing** | Open-source BSD/Apache 2.0 (`opencv-python`, `numpy`) and MIT (`pyyaml`). | Zero commercial API or model-weight licensing risk. |
+| **Licensing** | Open-source BSD/Apache 2.0 (`opencv-contrib-python`, `numpy`) and MIT (`pyyaml`). | Zero commercial API or model-weight licensing risk. |
 
 ### System architecture
 
@@ -203,7 +204,7 @@ And processing time shall be <= 1.5 seconds per 1080p image on Apple Silicon.
 | --- | --- | --- |
 | **R-01 / Overwriting irreplaceable scans** | Strict read-only input handling; outputs written to separate `restored/` path. | SHA-256 checksum test; Security Lead |
 | **R-02 / Over-masking faces/details** | `max_mask_pct` guard (`15%`) + interactive mask-review preview step. | Over-threshold unit test; QA Lead |
-| **R-04 / Erased facial features (open)** | Review by default; warning on `--auto`. No automatic face protection yet. | Real-portrait test set still needed; QA Lead |
+| **R-04 / Erased facial features (reduced)** | Review by default; `--auto` skips detected faces, reports how many it found, and warns that it can miss some. | Face-protection tests, including sideways scans. Profile and strongly tilted faces can still be missed; QA Lead |
 | **R-03 / Cloud privacy leakage** | 100% offline execution; zero external API dependencies. | Network-disabled run test; Security Lead |
 
 ## 12. Experimentation, KPIs and AI economics

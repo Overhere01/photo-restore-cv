@@ -14,7 +14,7 @@ ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT))
 from evals.synthetic_degrader import degrade  # noqa: E402
 from photo_restore.cli import process  # noqa: E402
-from photo_restore.core import detect, load_config, load_image, restore  # noqa: E402
+from photo_restore.core import detect_outside_faces, load_config, load_image, restore  # noqa: E402
 
 SEEDS = range(1, 6)  # the defaults were tuned on seeds 101 to 108
 
@@ -61,14 +61,14 @@ def main():
         rows = []
         for seed in SEEDS:
             damaged, truth = degrade(clean, seed)
-            mask = detect(damaged, cfg)
+            mask, _ = detect_outside_faces(damaged, cfg)
             auto, known = restore(damaged, mask, cfg), restore(damaged, truth, cfg)
             base = cv2.PSNR(clean, damaged)
             exact &= np.array_equal(auto[mask == 0], damaged[mask == 0])
             rows.append((cv2.PSNR(clean, known) - base, cv2.PSNR(clean, auto) - base, ssim(clean, damaged),
                          ssim(clean, auto), 100 * np.mean(mask[truth > 0] > 0)))
             faint = fade(damaged)
-            mask = detect(faint, cfg)
+            mask, _ = detect_outside_faces(faint, cfg)
             gain = cv2.PSNR(fade(clean), restore(faint, mask, cfg)) - cv2.PSNR(fade(clean), faint)
             faded_all.append((gain, 100 * np.mean(mask[truth > 0] > 0)))
         known, auto, before, after, found = np.array(rows).T

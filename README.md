@@ -22,7 +22,7 @@ uv run photo-restore path/to/scan.jpg
 
 Pass a folder to do several, one after another.
 
-**Automatic mode:** add `--auto` to skip the review window. Don't use it on portraits: it can mistake a mouth for a scratch and erase it.
+**Automatic mode:** add `--auto` to skip the review window. It looks for faces and leaves them alone, because a mouth can look like a scratch. It can miss faces that are in profile, tilted, partly hidden or very small, so check every result. Real damage on a face is left for you to repair in the review window.
 
 ### Review window
 
@@ -51,7 +51,8 @@ To change settings, copy [`photo_restore/config.yaml`](photo_restore/config.yaml
 1. Top-hat and black-hat filters pick out thin bright and dark marks.
 2. The threshold drops for faded, low-contrast photos, where damage is faint too. It rises in busy areas such as foliage or brickwork, and shapes that look like neither a speck nor a scratch are dropped.
 3. OpenCV's Telea or Navier-Stokes inpainting fills the mask from the surrounding pixels. No neural network is involved, so nothing is invented.
-4. Every pixel outside the mask is copied back from the original.
+4. In automatic mode, OpenCV's built-in face detector (a Haar cascade, also not a neural network) finds faces, and nothing inside them is changed.
+5. Every pixel outside the mask is copied back from the original.
 
 ## Results
 
@@ -61,22 +62,22 @@ Three clean photos, each with five random patterns of synthetic damage. Run on a
 | --- | --- | --- | --- | --- |
 | china | +9.5 dB (worst +7.9) | +2.0 dB (worst +0.4) | 0.944 → 0.956 | 18% |
 | flower | +18.4 dB (worst +14.2) | +7.1 dB (worst +4.2) | 0.907 → 0.970 | 57% |
-| grace_hopper | +14.0 dB (worst +12.4) | +1.3 dB (worst +0.4) | 0.922 → 0.932 | 35% |
+| grace_hopper | +14.0 dB (worst +12.4) | +1.4 dB (worst +0.7) | 0.922 → 0.934 | 31% |
 
 The same photos with their contrast cut to a quarter, like badly faded prints:
 
 | Faded copy | Repair gain (PSNR), automatic | Damage found automatically |
 | --- | --- | --- |
-| china | +1.6 dB (worst +0.5) | 14% |
+| china | +1.5 dB (worst +0.5) | 13% |
 | flower | +7.0 dB (worst +4.2) | 57% |
-| grace_hopper | +1.4 dB (worst +0.4) | 36% |
+| grace_hopper | +1.5 dB (worst +0.7) | 31% |
 
 - Pixels outside the mask: identical in every run
-- Median time for a 1080p photo, including reading and writing files: 0.24 s
-- Peak memory: 271 MB
-- Installed size: 89 MB
+- Median time for a 1080p photo, including reading and writing files: 0.32 s
+- Peak memory: about 295 MB
+- Installed size: 115 MB
 
-Repair is strong once the mask is right. Automatic detection misses much of the damage, and it can also mistake real detail for damage. These scores are averages over the whole photo, so they do not show small but serious errors such as an erased mouth. The defaults were tuned on these same photos with different damage patterns, so expect other photos to vary. **It has not been measured on a set of real old scans.** In informal tests on four portraits, automatic mode partly erased the mouth in two and missed damage in others. That is why review is the default.
+Repair is strong once the mask is right. Automatic detection misses much of the damage, and it can also mistake real detail for damage. These scores are averages over the whole photo, so they do not show small but serious errors such as an erased mouth. The defaults were tuned on these same photos with different damage patterns, so expect other photos to vary. **It has not been measured on a set of real old scans.** In informal tests on four portraits, automatic mode partly erased the mouth in two before face protection was added. With it, all four faces were left unchanged, but clothing detail was still marked as damage in two. That is why review is the default.
 
 ## Limits
 

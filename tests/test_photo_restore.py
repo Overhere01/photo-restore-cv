@@ -8,7 +8,7 @@ import pytest
 
 from evals.synthetic_degrader import degrade
 from photo_restore.cli import main
-from photo_restore.core import detect, load_config, load_image, restore
+from photo_restore.core import detect, detect_outside_faces, find_faces, load_config, load_image, restore
 from photo_restore.review import Review
 
 SAMPLES = Path(__file__).parents[1] / "assets" / "sample_photos"
@@ -84,6 +84,38 @@ def test_review_is_the_default_and_skipping_saves_nothing(scan, tmp_path, monkey
     out = tmp_path / "out"
     assert main([str(scan), "--out", str(out)]) == 0
     assert len(seen) == 1 and not list(out.iterdir())
+
+
+@pytest.mark.parametrize("turn", range(4))
+def test_auto_leaves_the_face_alone_even_in_sideways_scans(tmp_path, turn):
+    img = load_image(SAMPLES / "grace_hopper.jpg")[0].copy()
+    cv2.line(img, (230, 240), (300, 260), (0, 0, 0), 2)  # across the face
+    cv2.line(img, (20, 60), (60, 160), (0, 0, 0), 2)  # background
+    img = np.rot90(img, turn).copy()
+    path = tmp_path / "in" / "a.png"
+    path.parent.mkdir()
+    cv2.imwrite(str(path), img)
+    assert detect(np.rot90(img, -turn).copy(), load_config())[230:270, 220:310].any()
+    assert main([str(path), "--auto", "--out", str(tmp_path / "out")]) == 0
+    out = np.rot90(cv2.imread(str(tmp_path / "out" / "restored_a.png")), -turn)
+    before = np.rot90(img, -turn)
+    assert np.array_equal(out[180:330, 200:330], before[180:330, 200:330])
+    assert not np.array_equal(out[50:170, 10:70], before[50:170, 10:70])
+    assert json.loads((tmp_path / "out" / "summary_a.json").read_text())["faces_protected"] >= 1
+
+
+@pytest.mark.parametrize("name", ["china", "flower"])
+def test_photos_without_faces_are_repaired_as_before(name):
+    img = degrade(load_image(SAMPLES / f"{name}.jpg")[0], seed=1)[0]
+    mask, faces = detect_outside_faces(img, load_config())
+    assert faces == 0 and np.array_equal(mask, detect(img, load_config()))
+
+
+def test_finds_faces_in_large_and_gray_photos():
+    img = load_image(SAMPLES / "grace_hopper.jpg")[0]
+    big = cv2.cvtColor(cv2.resize(img, None, fx=5, fy=5), cv2.COLOR_BGR2GRAY)
+    faces, count = find_faces(big)
+    assert count >= 1 and faces.shape == big.shape and faces[1250, 1300]
 
 
 def test_earlier_results_are_kept_unless_overwrite(scan, tmp_path):
