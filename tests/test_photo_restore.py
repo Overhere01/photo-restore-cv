@@ -177,3 +177,19 @@ def test_brush_lands_under_the_cursor_when_zoomed(damaged):
     x, y, _, _ = state.window()
     state.on_mouse(cv2.EVENT_LBUTTONDOWN, 40, 80, 0)
     assert state.mask[y + 20, x + 10] == 255
+
+
+def test_review_protects_faces_until_the_user_paints_on_them():
+    img = cv2.imread("assets/sample_photos/grace_hopper.jpg")
+    cv2.line(img, (230, 240), (300, 260), (0, 0, 0), 2)  # across the face
+    state = Review(img, load_config())
+    face = state.faces > 0
+    assert state.face_count >= 1 and detect(img, load_config())[face].any()
+    assert not state.mask[face].any()
+    state.set("threshold", 20)
+    assert not state.mask[face].any() and state.mask[~face].any()
+    state.edits[250, 265] = 1
+    state.refresh()
+    assert state.mask[250, 265] == 255
+    state.on_key("r")
+    assert not state.mask[face].any()

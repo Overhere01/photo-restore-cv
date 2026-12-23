@@ -43,7 +43,7 @@
 | DEC-04 / 2026-12-23 | **Mask review is the main workflow; automatic mode is tuned to be cautious.** Prototype testing showed detection, not inpainting, limits quality. | AI Lead / Section 9 |
 | DEC-05 / 2026-12-23 | **Use OpenCV's own window for review.** It provides sliders and mouse input with no extra dependency. | UX Lead / Section 6 |
 | DEC-06 / 2026-12-23 | **Review is the default; automatic repair needs `--auto` and prints a warning.** In informal tests on four portraits, automatic mode partly erased two mouths, which PSNR and SSIM did not reveal. | QA Lead / Section 11 |
-| DEC-07 / 2026-12-23 | **Automatic mode leaves detected faces alone,** using the Haar cascade in `opencv-contrib-python`. No model download, so NFR-03 still holds. | QA Lead / Section 11 |
+| DEC-07 / 2026-12-23 | **Detected faces are left alone, in both automatic mode and the review window,** where only the user's brush can mark them, using the Haar cascade in `opencv-contrib-python`. No model download, so NFR-03 still holds. | QA Lead / Section 11 |
 
 ## 1. Product strategy and business case
 
@@ -204,7 +204,7 @@ And processing time shall be <= 1.5 seconds per 1080p image on Apple Silicon.
 | --- | --- | --- |
 | **R-01 / Overwriting irreplaceable scans** | Strict read-only input handling; outputs written to separate `restored/` path. | SHA-256 checksum test; Security Lead |
 | **R-02 / Over-masking faces/details** | `max_mask_pct` guard (`15%`) + interactive mask-review preview step. | Over-threshold unit test; QA Lead |
-| **R-04 / Erased facial features (reduced)** | Review by default; `--auto` skips detected faces, reports how many it found, and warns that it can miss some. | Face-protection tests, including sideways scans. Profile and strongly tilted faces can still be missed; QA Lead |
+| **R-04 / Erased facial features (reduced)** | Review by default; both modes leave detected faces unmarked and report how many were found. `--auto` warns that it can miss some. | Face-protection tests, including sideways scans. Profile and strongly tilted faces can still be missed; QA Lead |
 | **R-03 / Cloud privacy leakage** | 100% offline execution; zero external API dependencies. | Network-disabled run test; Security Lead |
 
 ## 12. Experimentation, KPIs and AI economics

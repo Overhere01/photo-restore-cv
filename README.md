@@ -22,11 +22,11 @@ uv run photo-restore path/to/scan.jpg
 
 Pass a folder to do several, one after another.
 
-**Automatic mode:** add `--auto` to skip the review window. It looks for faces and leaves them alone, because a mouth can look like a scratch. It can miss faces that are in profile, tilted, partly hidden or very small, so check every result. Real damage on a face is left for you to repair in the review window.
+**Automatic mode:** add `--auto` to skip the review window. It looks for faces and leaves them alone, because a mouth can look like a scratch. It can miss faces that are in profile, tilted, partly hidden or very small, so check every result. Real damage on a face is left for you to paint in the review window.
 
 ### Review window
 
-Red marks what will be repaired. Check faces first, and erase any red on eyes, nostrils or mouths.
+Red marks what will be repaired. Faces it finds start with no red on them, because a mouth can look like a scratch; the line under the photo says how many it found. To repair real damage on a face, paint over it. It can miss faces, so check them first and erase any red on eyes, nostrils or mouths.
 
 | Control | Action |
 | --- | --- |
@@ -51,7 +51,7 @@ To change settings, copy [`photo_restore/config.yaml`](photo_restore/config.yaml
 1. Top-hat and black-hat filters pick out thin bright and dark marks.
 2. The threshold drops for faded, low-contrast photos, where damage is faint too. It rises in busy areas such as foliage or brickwork, and shapes that look like neither a speck nor a scratch are dropped.
 3. OpenCV's Telea or Navier-Stokes inpainting fills the mask from the surrounding pixels. No neural network is involved, so nothing is invented.
-4. In automatic mode, OpenCV's built-in face detector (a Haar cascade, also not a neural network) finds faces, and nothing inside them is changed.
+4. OpenCV's built-in face detector (a Haar cascade, also not a neural network) finds faces, and nothing inside them is marked. Only your own brush strokes in the review window can change a face it found.
 5. Every pixel outside the mask is copied back from the original.
 
 ## Results

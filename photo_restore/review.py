@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 
-from photo_restore.core import METHODS, detect, mask_pct, overlay, restore
+from photo_restore.core import METHODS, detect, find_faces, mask_pct, overlay, restore
 
 TITLE = "photo-restore"
 SLIDERS = {"threshold": 255, "kernel_size": 51, "dilate_px": 10, "inpaint_radius": 20, "brush": 50}
@@ -20,10 +20,12 @@ class Review:
         # Edits are kept apart from the detected mask so moving a slider does not lose them.
         self.edits = np.zeros(img.shape[:2], np.int8)  # 1 added, -1 erased
         self.scale = min(1.0, 1400 / img.shape[1], 750 / img.shape[0])
+        self.faces, self.face_count = find_faces(img)
         self.redetect()
 
     def redetect(self):
         self.auto = detect(self.img, self.cfg)
+        self.auto[self.faces > 0] = 0  # brush strokes still count here, so real damage on a face can be repaired
         self.refresh()
 
     def refresh(self):
@@ -106,7 +108,7 @@ class Review:
         if canvas.ndim == 2:
             canvas = cv2.cvtColor(canvas, cv2.COLOR_GRAY2BGR)
         pct = mask_pct(self.mask)
-        status = f"{self.view} | {self.cfg['method']} | zoom {self.zoom}x | mask {pct:.1f}%"
+        status = f"{self.view} | {self.cfg['method']} | zoom {self.zoom}x | mask {pct:.1f}% | faces protected: {self.face_count}"
         if pct > self.cfg["max_mask_pct"]:
             status += "  TOO MUCH SELECTED? Raise the threshold or erase"
         width = max(canvas.shape[1], 900)
