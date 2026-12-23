@@ -1,5 +1,5 @@
 run:
-	uv run photo-restore assets/demo/damaged.png --review --overwrite
+	uv run photo-restore assets/demo/damaged.png --overwrite
 
 test:
 	uv run pytest

@@ -17,14 +17,16 @@ make run
 This opens the demo photo in the review window. To use your own scans:
 
 ```bash
-uv run photo-restore path/to/scan.jpg --review
+uv run photo-restore path/to/scan.jpg
 ```
 
-Pass a folder to do several. Leave out `--review` to repair everything automatically.
+Pass a folder to do several, one after another.
+
+**Automatic mode:** add `--auto` to skip the review window. Don't use it on portraits: it can mistake a mouth for a scratch and erase it.
 
 ### Review window
 
-Red marks what will be repaired.
+Red marks what will be repaired. Check faces first, and erase any red on eyes, nostrils or mouths.
 
 | Control | Action |
 | --- | --- |
@@ -40,14 +42,14 @@ Red marks what will be repaired.
 
 Files go to `restored/`, or the folder you pass with `--out`: the repaired PNG, the mask, the mask drawn over the photo, a side-by-side comparison and a JSON summary. Earlier results are kept unless you add `--overwrite`.
 
-Without `--review`, a photo is not repaired if more than 15% of it looks damaged. That usually means the threshold is too low.
+With `--auto`, a photo is not repaired if more than 15% of it looks damaged. That usually means the threshold is too low.
 
 To change settings, copy [`photo_restore/config.yaml`](photo_restore/config.yaml), edit it and pass it with `--config`.
 
 ## How it works
 
 1. Top-hat and black-hat filters pick out thin bright and dark marks.
-2. The threshold rises in busy areas such as foliage or brickwork, and shapes that look like neither a speck nor a scratch are dropped.
+2. The threshold drops for faded, low-contrast photos, where damage is faint too. It rises in busy areas such as foliage or brickwork, and shapes that look like neither a speck nor a scratch are dropped.
 3. OpenCV's Telea or Navier-Stokes inpainting fills the mask from the surrounding pixels. No neural network is involved, so nothing is invented.
 4. Every pixel outside the mask is copied back from the original.
 
@@ -58,15 +60,23 @@ Three clean photos, each with five random patterns of synthetic damage. Run on a
 | Photo | Repair gain (PSNR), mask known | Repair gain (PSNR), automatic | SSIM, damaged → automatic | Damage found automatically |
 | --- | --- | --- | --- | --- |
 | china | +9.5 dB (worst +7.9) | +2.0 dB (worst +0.4) | 0.944 → 0.956 | 18% |
-| flower | +18.4 dB (worst +14.2) | +6.7 dB (worst +4.0) | 0.907 → 0.968 | 54% |
+| flower | +18.4 dB (worst +14.2) | +7.1 dB (worst +4.2) | 0.907 → 0.970 | 57% |
 | grace_hopper | +14.0 dB (worst +12.4) | +1.3 dB (worst +0.4) | 0.922 → 0.932 | 35% |
+
+The same photos with their contrast cut to a quarter, like badly faded prints:
+
+| Faded copy | Repair gain (PSNR), automatic | Damage found automatically |
+| --- | --- | --- |
+| china | +1.6 dB (worst +0.5) | 14% |
+| flower | +7.0 dB (worst +4.2) | 57% |
+| grace_hopper | +1.4 dB (worst +0.4) | 36% |
 
 - Pixels outside the mask: identical in every run
 - Median time for a 1080p photo, including reading and writing files: 0.24 s
-- Peak memory: 249 MB
+- Peak memory: 271 MB
 - Installed size: 89 MB
 
-Repair is strong once the mask is right. Automatic detection is cautious: it misses much of the damage so that it rarely mistakes real detail for damage. The defaults were tuned on these same photos with different damage patterns, so expect other photos to vary. **It has not been measured on real old scans.**
+Repair is strong once the mask is right. Automatic detection misses much of the damage, and it can also mistake real detail for damage. These scores are averages over the whole photo, so they do not show small but serious errors such as an erased mouth. The defaults were tuned on these same photos with different damage patterns, so expect other photos to vary. **It has not been measured on a set of real old scans.** In informal tests on four portraits, automatic mode partly erased the mouth in two and missed damage in others. That is why review is the default.
 
 ## Limits
 

@@ -50,7 +50,8 @@ def main(argv=None):
     parser.add_argument("input", type=Path, help="a photo, or a folder of photos")
     parser.add_argument("--out", type=Path, default=Path("restored"), help="output folder (default: restored)")
     parser.add_argument("--config", type=Path, help="YAML file with settings to change")
-    parser.add_argument("--review", action="store_true", help="check and edit each mask in a window first")
+    parser.add_argument("--auto", action="store_true",
+                        help="repair without the review window; can erase mouths and other facial features")
     parser.add_argument("--overwrite", action="store_true", help="replace earlier results")
     args = parser.parse_args(argv)
 
@@ -70,7 +71,10 @@ def main(argv=None):
     args.out.mkdir(parents=True, exist_ok=True)
 
     reviewer = None
-    if args.review:
+    if args.auto:
+        print("Warning: --auto can mistake mouths and other facial features for scratches. Check every result.",
+              file=sys.stderr)
+    else:
         from photo_restore.review import review as reviewer
 
     failed = 0
@@ -82,7 +86,7 @@ def main(argv=None):
         failed += result["status"] not in ("OK", "SKIPPED")
         detail = f"  mask {result['mask_area_pct']:.1f}%  {result['runtime_ms']} ms" if "runtime_ms" in result else ""
         hint = {"OUTPUT_EXISTS": "  (use --overwrite to replace it)",
-                "MASK_TOO_LARGE": "  (raise threshold, or use --review)"}.get(result["status"], "")
+                "MASK_TOO_LARGE": "  (raise threshold, or run without --auto)"}.get(result["status"], "")
         print(f"{path.name}: {result['status']}{detail}{hint}")
     return 1 if failed else 0
 

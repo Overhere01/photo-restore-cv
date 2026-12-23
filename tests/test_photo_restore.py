@@ -43,6 +43,17 @@ def test_finds_scratch_and_dust_of_the_chosen_kind(tone, mode, other):
     assert not detect(img, load_config() | {"mode": other})[damage].any()
 
 
+def test_fading_a_photo_hardly_changes_what_is_found(damaged):
+    faded = np.rint(damaged * 0.25 + 90).astype(np.uint8)
+    normal, faint = (detect(img, load_config()) > 0 for img in (damaged, faded))
+    assert (normal & faint).sum() > 0.7 * (normal | faint).sum()
+
+
+def test_faded_photo_without_damage_is_left_alone():
+    noise = np.random.default_rng(0).normal(110, 1.5, (300, 300, 3))
+    assert not detect(np.rint(noise).astype(np.uint8), load_config()).any()
+
+
 @pytest.mark.parametrize("method", ["telea", "ns"])
 @pytest.mark.parametrize("gray", [False, True])
 def test_only_masked_pixels_change_and_runs_repeat_exactly(damaged, method, gray):
@@ -58,7 +69,7 @@ def test_only_masked_pixels_change_and_runs_repeat_exactly(damaged, method, gray
 def test_cli_writes_results_and_leaves_the_source_alone(scan, tmp_path):
     before = hashlib.sha256(scan.read_bytes()).digest()
     out = tmp_path / "out"
-    assert main([str(scan.parent), "--out", str(out)]) == 0
+    assert main([str(scan.parent), "--auto", "--out", str(out)]) == 0
     assert hashlib.sha256(scan.read_bytes()).digest() == before
     assert {p.name for p in out.iterdir()} == {
         "restored_a.png", "mask_a.png", "overlay_a.png", "comparison_a.png", "summary_a.json"}
@@ -67,24 +78,32 @@ def test_cli_writes_results_and_leaves_the_source_alone(scan, tmp_path):
     assert json.loads((out / "summary_a.json").read_text())["status"] == "OK"
 
 
-def test_earlier_results_are_kept_unless_overwrite(scan, tmp_path):
+def test_review_is_the_default_and_skipping_saves_nothing(scan, tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr("photo_restore.review.review", lambda img, cfg: seen.append(img.shape))
     out = tmp_path / "out"
     assert main([str(scan), "--out", str(out)]) == 0
+    assert len(seen) == 1 and not list(out.iterdir())
+
+
+def test_earlier_results_are_kept_unless_overwrite(scan, tmp_path):
+    out = tmp_path / "out"
+    assert main([str(scan), "--auto", "--out", str(out)]) == 0
     (out / "restored_a.png").write_bytes(b"mine")
-    assert main([str(scan), "--out", str(out)]) == 1
+    assert main([str(scan), "--auto", "--out", str(out)]) == 1
     assert (out / "restored_a.png").read_bytes() == b"mine"
-    assert main([str(scan), "--out", str(out), "--overwrite"]) == 0
+    assert main([str(scan), "--auto", "--out", str(out), "--overwrite"]) == 0
     assert (out / "restored_a.png").read_bytes() != b"mine"
 
 
 def test_refuses_to_write_beside_the_originals(scan):
     with pytest.raises(SystemExit):
-        main([str(scan), "--out", str(scan.parent), "--overwrite"])
+        main([str(scan), "--auto", "--out", str(scan.parent), "--overwrite"])
 
 
 def test_oversized_mask_is_not_repaired(scan, tmp_path):
     out = tmp_path / "out"
-    assert main([str(scan), "--out", str(out), "--config", config(tmp_path, "max_mask_pct: 0.1")]) == 1
+    assert main([str(scan), "--auto", "--out", str(out), "--config", config(tmp_path, "max_mask_pct: 0.1")]) == 1
     assert json.loads((out / "summary_a.json").read_text())["status"] == "MASK_TOO_LARGE"
     assert not (out / "restored_a.png").exists()
 
@@ -92,7 +111,7 @@ def test_oversized_mask_is_not_repaired(scan, tmp_path):
 def test_bad_files_are_reported_and_the_rest_still_run(scan, tmp_path, capsys):
     cv2.imwrite(str(scan.with_name("deep.tiff")), np.zeros((20, 20, 3), np.uint16))
     scan.with_name("broken.jpg").write_text("not a photo")
-    assert main([str(scan.parent), "--out", str(tmp_path / "out")]) == 1
+    assert main([str(scan.parent), "--auto", "--out", str(tmp_path / "out")]) == 1
     printed = capsys.readouterr().out
     assert "a.png: OK" in printed and "only 8-bit" in printed and "not a readable image" in printed
 

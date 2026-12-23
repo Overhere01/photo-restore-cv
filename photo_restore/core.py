@@ -5,6 +5,8 @@ import cv2
 import numpy as np
 import yaml
 
+FULL_CONTRAST = 200  # brightness range of a typical unfaded photo; threshold is set for this
+MIN_THRESHOLD = 5  # below this, film grain and JPEG noise look like damage
 METHODS = {"telea": cv2.INPAINT_TELEA, "ns": cv2.INPAINT_NS}
 DEFAULT_CONFIG = Path(__file__).with_name("config.yaml")
 LIMITS = {
@@ -59,10 +61,18 @@ def save_png(path, img, profile=None):
     part.replace(path)
 
 
+def contrast_threshold(gray, threshold):
+    """Lower the threshold for faded photos, where damage is faint too."""
+    # Percentiles, so a few white scratches do not make a faded photo look contrasty.
+    dark, light = np.percentile(gray, (5, 95))
+    return min(threshold, max(MIN_THRESHOLD, threshold * (light - dark) / FULL_CONTRAST))
+
+
 def detect(img, cfg):
     """Return a mask: 255 where the photo looks damaged, 0 elsewhere."""
     gray = img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     k = cfg["kernel_size"]
+    threshold = contrast_threshold(gray, cfg["threshold"])
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
     response = np.zeros_like(gray)
     if cfg["mode"] != "dark":
@@ -72,9 +82,9 @@ def detect(img, cfg):
 
     # Busy areas (foliage, brickwork) respond everywhere; damage stands out from its surroundings.
     # Capping the response stops a strong scratch from raising its own threshold.
-    capped = np.minimum(response, cfg["threshold"])
+    capped = np.minimum(response, threshold)
     busy = cv2.blur(capped, (4 * k + 1, 4 * k + 1)).astype(np.float32)
-    hits = (response > cfg["threshold"] + cfg["texture_weight"] * busy).astype(np.uint8)
+    hits = (response > threshold + cfg["texture_weight"] * busy).astype(np.uint8)
 
     _, labels, stats, _ = cv2.connectedComponentsWithStats(hits, connectivity=8)
     w, h, area = (stats[:, i].astype(np.float64) for i in (cv2.CC_STAT_WIDTH, cv2.CC_STAT_HEIGHT, cv2.CC_STAT_AREA))

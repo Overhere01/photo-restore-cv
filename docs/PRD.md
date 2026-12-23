@@ -42,6 +42,7 @@
 | DEC-03 / 2026-12-23 | **100% offline local execution on Apple Silicon with non-destructive outputs.** Ensures irreplaceable family/archival scans never leave the user's device and originals are never overwritten. | Security Lead / Section 11 |
 | DEC-04 / 2026-12-23 | **Mask review is the main workflow; automatic mode is tuned to be cautious.** Prototype testing showed detection, not inpainting, limits quality. | AI Lead / Section 9 |
 | DEC-05 / 2026-12-23 | **Use OpenCV's own window for review.** It provides sliders and mouse input with no extra dependency. | UX Lead / Section 6 |
+| DEC-06 / 2026-12-23 | **Review is the default; automatic repair needs `--auto` and prints a warning.** In informal tests on four portraits, automatic mode partly erased two mouths, which PSNR and SSIM did not reveal. | QA Lead / Section 11 |
 
 ## 1. Product strategy and business case
 
@@ -147,7 +148,7 @@
 
 | Dimension | Required capability / constraint | Evidence and decision |
 | --- | --- | --- |
-| **Defect detection** | Bright/dark thin scratches, specks, and creases. | Morphological top-hat & black-hat transforms + texture-aware threshold + connected-component size and shape filtering. |
+| **Defect detection** | Bright/dark thin scratches, specks, and creases. | Morphological top-hat & black-hat transforms + contrast- and texture-aware threshold + connected-component size and shape filtering. |
 | **Restoration engine** | Fast, smooth texture/gradient propagation into masked regions. | OpenCV `INPAINT_TELEA` (Fast Marching) and `INPAINT_NS` (Navier-Stokes). |
 | **Operating constraints** | $\le 1.5\text{ s}$ per 2 MP scan on Apple Silicon CPU; $< 300\text{ MB}$ peak RAM. | Meets target comfortably with zero GPU requirement. |
 | **Licensing** | Open-source BSD/Apache 2.0 (`opencv-python`, `numpy`) and MIT (`pyyaml`). | Zero commercial API or model-weight licensing risk. |
@@ -177,6 +178,7 @@
 | --- | --- | --- |
 | **EV-01a / PSNR, mask known** | Worst-case PSNR gain over the damaged image when the exact damage mask is supplied | — → $\ge +4.0\text{ dB}$ |
 | **EV-01b / PSNR, automatic** | Worst-case PSNR gain with automatic detection and default settings | — → $> 0\text{ dB}$ (never makes a test photo worse) |
+| **EV-01c / PSNR, faded** | EV-01b on copies with contrast cut to a quarter | — → $> 0\text{ dB}$ |
 | **EV-02 / SSIM, automatic** | Worst-case SSIM change against the damaged image | — → $> 0$ |
 | **EV-03 / unmasked integrity** | Max absolute pixel difference outside the binary defect mask | — → $0$ (bit-exact) |
 | **EV-04 / processing latency** | Median end-to-end runtime per 1080p image on Apple M5 Pro | — → $\le 1.5\text{ s}$ |
@@ -201,6 +203,7 @@ And processing time shall be <= 1.5 seconds per 1080p image on Apple Silicon.
 | --- | --- | --- |
 | **R-01 / Overwriting irreplaceable scans** | Strict read-only input handling; outputs written to separate `restored/` path. | SHA-256 checksum test; Security Lead |
 | **R-02 / Over-masking faces/details** | `max_mask_pct` guard (`15%`) + interactive mask-review preview step. | Over-threshold unit test; QA Lead |
+| **R-04 / Erased facial features (open)** | Review by default; warning on `--auto`. No automatic face protection yet. | Real-portrait test set still needed; QA Lead |
 | **R-03 / Cloud privacy leakage** | 100% offline execution; zero external API dependencies. | Network-disabled run test; Security Lead |
 
 ## 12. Experimentation, KPIs and AI economics
