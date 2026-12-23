@@ -193,3 +193,21 @@ def test_review_protects_faces_until_the_user_paints_on_them():
     assert state.mask[250, 265] == 255
     state.on_key("r")
     assert not state.mask[face].any()
+
+
+def test_e_key_turns_the_left_button_into_an_eraser():
+    state = Review(np.full((100, 100, 3), 128, np.uint8), load_config())
+
+    def drag():
+        state.on_mouse(cv2.EVENT_LBUTTONDOWN, 20, 50, cv2.EVENT_FLAG_LBUTTON)
+        state.on_mouse(cv2.EVENT_MOUSEMOVE, 80, 50, cv2.EVENT_FLAG_LBUTTON)
+        state.on_mouse(cv2.EVENT_LBUTTONUP, 80, 50, 0)
+
+    drag()
+    assert state.mask[50, 20:80].all()
+    state.on_key("e")
+    drag()
+    assert not state.mask.any()
+    state.on_key("e")
+    drag()
+    assert state.mask[50, 20:80].all()

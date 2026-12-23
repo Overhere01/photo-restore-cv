@@ -30,7 +30,8 @@ Red marks what will be repaired. Faces it finds start with no red on them, becau
 
 | Control | Action |
 | --- | --- |
-| Left drag / right drag | Add to / erase from the mask |
+| Drag | Paint on the mask |
+| `e` | Switch the brush between add and erase (dragging with the right button also erases) |
 | Sliders | Threshold, defect size, edge growth, repair radius, brush size |
 | `v` | Switch between mask, repaired and original |
 | `m` | Switch between Telea and Navier-Stokes repair |

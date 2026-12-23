@@ -7,7 +7,7 @@ from photo_restore.core import METHODS, detect, find_faces, mask_pct, overlay, r
 TITLE = "photo-restore"
 SLIDERS = {"threshold": 255, "kernel_size": 51, "dilate_px": 10, "inpaint_radius": 20, "brush": 50}
 VIEWS = ("mask", "restored", "original")
-HELP = "left drag: add   right drag: erase   v: view   m: method   + - 0: zoom   r: reset edits   s: save   q: skip"
+HELP = "drag: paint   e: switch between add and erase   v: view   m: method   + - 0: zoom   r: reset edits   s: save   q: skip"
 
 
 class Review:
@@ -17,6 +17,7 @@ class Review:
         self.centre = (img.shape[1] // 2, img.shape[0] // 2)
         self.cursor = self.centre
         self.last = None
+        self.erasing = False
         # Edits are kept apart from the detected mask so moving a slider does not lose them.
         self.edits = np.zeros(img.shape[:2], np.int8)  # 1 added, -1 erased
         self.scale = min(1.0, 1400 / img.shape[1], 750 / img.shape[0])
@@ -63,9 +64,10 @@ class Review:
         cw, ch = self.canvas_size()
         point = (x + cx * vw // cw, y + cy * vh // ch)
         self.cursor = (min(max(point[0], 0), self.img.shape[1] - 1), min(max(point[1], 0), self.img.shape[0] - 1))
-        value = 1 if flags & cv2.EVENT_FLAG_LBUTTON else -1 if flags & cv2.EVENT_FLAG_RBUTTON else 0
+        left = -1 if self.erasing else 1  # the right button always erases, but dragging it is awkward on a trackpad
+        value = left if flags & cv2.EVENT_FLAG_LBUTTON else -1 if flags & cv2.EVENT_FLAG_RBUTTON else 0
         if event == cv2.EVENT_LBUTTONDOWN:
-            value = 1
+            value = left
         elif event == cv2.EVENT_RBUTTONDOWN:
             value = -1
         elif event != cv2.EVENT_MOUSEMOVE or not value:
@@ -80,6 +82,8 @@ class Review:
     def on_key(self, key):
         if key == "v":
             self.view = VIEWS[(VIEWS.index(self.view) + 1) % len(VIEWS)]
+        elif key == "e":
+            self.erasing = not self.erasing
         elif key == "m":
             names = list(METHODS)
             self.cfg["method"] = names[1 - names.index(self.cfg["method"])]
@@ -108,7 +112,7 @@ class Review:
         if canvas.ndim == 2:
             canvas = cv2.cvtColor(canvas, cv2.COLOR_GRAY2BGR)
         pct = mask_pct(self.mask)
-        status = f"{self.view} | {self.cfg['method']} | zoom {self.zoom}x | mask {pct:.1f}% | faces protected: {self.face_count}"
+        status = f"{self.view} | brush: {'ERASE' if self.erasing else 'add'} | {self.cfg['method']} | zoom {self.zoom}x | mask {pct:.1f}% | faces protected: {self.face_count}"
         if pct > self.cfg["max_mask_pct"]:
             status += "  TOO MUCH SELECTED? Raise the threshold or erase"
         width = max(canvas.shape[1], 900)
