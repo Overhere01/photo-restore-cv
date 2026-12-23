@@ -1,0 +1,25 @@
+[project]
+name = "photo-restore-cv"
+version = "1.0.0"
+description = "Find and repair scratches and dust on scanned photos, offline, without touching undamaged pixels."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["numpy", "opencv-python>=5.1", "pyyaml"]
+
+[project.scripts]
+photo-restore = "photo_restore.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["photo_restore"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

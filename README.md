@@ -1,0 +1,84 @@
+# photo-restore-cv
+
+Finds scratches and dust on scanned photos, lets you check what it found, and repairs only those pixels. It runs offline on your computer and never changes the original file.
+
+![Damaged photo, detected damage, repaired photo](assets/demo/before_after.gif)
+
+*Synthetic damage on a modern photo, using the default settings and no manual edits. Automatic detection leaves some damage behind, which is why there is a review window.*
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/). From this folder:
+
+```bash
+make run
+```
+
+This opens the demo photo in the review window. To use your own scans:
+
+```bash
+uv run photo-restore path/to/scan.jpg --review
+```
+
+Pass a folder to do several. Leave out `--review` to repair everything automatically.
+
+### Review window
+
+Red marks what will be repaired.
+
+| Control | Action |
+| --- | --- |
+| Left drag / right drag | Add to / erase from the mask |
+| Sliders | Threshold, defect size, edge growth, repair radius, brush size |
+| `v` | Switch between mask, repaired and original |
+| `m` | Switch between Telea and Navier-Stokes repair |
+| `+` `-` `0` | Zoom at the cursor, or reset the zoom |
+| `r` | Undo all brush edits |
+| `s` / `q` | Save / skip this photo |
+
+### Output
+
+Files go to `restored/`, or the folder you pass with `--out`: the repaired PNG, the mask, the mask drawn over the photo, a side-by-side comparison and a JSON summary. Earlier results are kept unless you add `--overwrite`.
+
+Without `--review`, a photo is not repaired if more than 15% of it looks damaged. That usually means the threshold is too low.
+
+To change settings, copy [`photo_restore/config.yaml`](photo_restore/config.yaml), edit it and pass it with `--config`.
+
+## How it works
+
+1. Top-hat and black-hat filters pick out thin bright and dark marks.
+2. The threshold rises in busy areas such as foliage or brickwork, and shapes that look like neither a speck nor a scratch are dropped.
+3. OpenCV's Telea or Navier-Stokes inpainting fills the mask from the surrounding pixels. No neural network is involved, so nothing is invented.
+4. Every pixel outside the mask is copied back from the original.
+
+## Results
+
+Three clean photos, each with five random patterns of synthetic damage. Run on an Apple M5 Pro with `make eval`.
+
+| Photo | Repair gain (PSNR), mask known | Repair gain (PSNR), automatic | SSIM, damaged → automatic | Damage found automatically |
+| --- | --- | --- | --- | --- |
+| china | +9.5 dB (worst +7.9) | +2.0 dB (worst +0.4) | 0.944 → 0.956 | 18% |
+| flower | +18.4 dB (worst +14.2) | +6.7 dB (worst +4.0) | 0.907 → 0.968 | 54% |
+| grace_hopper | +14.0 dB (worst +12.4) | +1.3 dB (worst +0.4) | 0.922 → 0.932 | 35% |
+
+- Pixels outside the mask: identical in every run
+- Median time for a 1080p photo, including reading and writing files: 0.24 s
+- Peak memory: 249 MB
+- Installed size: 89 MB
+
+Repair is strong once the mask is right. Automatic detection is cautious: it misses much of the damage so that it rarely mistakes real detail for damage. The defaults were tuned on these same photos with different damage patterns, so expect other photos to vary. **It has not been measured on real old scans.**
+
+## Limits
+
+- 8-bit images only. 16-bit scans are refused, not converted.
+- Colour profiles are kept for JPEG and PNG but not for TIFF. Convert wide-gamut TIFFs to PNG first.
+- Transparency, EXIF data and all but the first page of a multi-page TIFF are not carried over.
+- Large missing areas, such as torn corners, are beyond this method.
+
+## Development
+
+```bash
+make test
+```
+
+The product requirements are in [`docs/PRD.md`](docs/PRD.md). The code is [MIT licensed](LICENSE); the sample photos have [their own licenses](assets/sample_photos/README.md).

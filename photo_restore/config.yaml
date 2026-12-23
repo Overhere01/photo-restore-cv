@@ -1,0 +1,10 @@
+# Default settings. Copy this file, change what you need, and pass it with --config.
+mode: both            # bright (dust, scratches), dark (creases) or both
+kernel_size: 9        # odd; defects wider than this many pixels are ignored
+threshold: 40         # 1-255; higher finds less
+texture_weight: 4.0   # raises the threshold in busy areas; 0 turns it off
+min_area: 8           # defects smaller than this many pixels are ignored
+dilate_px: 1          # grow the mask to cover soft edges
+inpaint_radius: 3
+method: telea         # telea or ns
+max_mask_pct: 15      # batch mode refuses to repair more than this
