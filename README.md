@@ -6,6 +6,31 @@ Finds scratches and dust on scanned photos, lets you check what it found, and re
 
 *Synthetic damage on a modern photo, using the default settings and no manual edits. Automatic detection leaves some damage behind, which is why there is a review window.*
 
+## In plain terms
+
+Imagine someone touching up an old print with a very fine brush. They find each scratch and speck of dust, then dab in
+color that matches what's right beside it. This tool does that to a scan of the photo, and lets you check its plan
+before it paints anything.
+
+1. **It looks for damage.** Scratches and dust usually show up as thin lines or small dots that are lighter or darker
+   than what's around them. The tool searches for those, and looks harder in faded photos, where damage is faint too.
+   In busy areas such as leaves or brickwork, it's more careful about what it calls damage.
+2. **It leaves faces alone.** A closed mouth can look a lot like a scratch. When the tool finds a face, it marks nothing
+   there, and only you can change that. It can miss a face, though, so check those first.
+3. **You check the plan.** The tool shows your photo with the suspected damage in red. You paint over anything it missed
+   and erase any red that's on something real, such as a button or an eye.
+4. **It fills the gaps.** Each red spot is filled by blending in the colors around its edge. This works well for thin
+   scratches and small specks, but not for big holes such as a torn corner, because there's too much to guess.
+
+Everything outside the red stays exactly as it was. The tool doesn't sharpen the photo, add color or use AI to imagine
+missing details. The repaired photo is a new file, and your original isn't changed.
+
+Your part matters. In tests with artificial damage, the tool found between about an eighth and a little over half of it
+by itself, depending on the photo, and sometimes it marks real detail by mistake. Once the right spots are marked, the
+repair is much better.
+
+It all happens on your own computer, so your photos aren't uploaded.
+
 ## Quick start
 
 You need [uv](https://docs.astral.sh/uv/). From this folder:
